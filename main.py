@@ -13,6 +13,9 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent / "entry.png"
 TARGET = Path("/output") / "entry.png"
+# Hash of the baked-in entry.png, verified at build time (27 Nov 2026).
+# The copy is refused if the bundled image ever differs from this.
+EXPECTED_SHA256 = "2662f96c963af04c283520d52108006bf19c47bca0a44892766566254a1d6260"
 
 
 def digest(path):
@@ -25,11 +28,18 @@ def run():
         print(f"error: bundled image not found at {SOURCE}", file=sys.stderr)
         return 1
     TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_bytes(SOURCE.read_bytes())
     want = digest(SOURCE)
+    if want != EXPECTED_SHA256:
+        print(f"error: bundled image hash mismatch {want} "
+              f"(expected {EXPECTED_SHA256})", file=sys.stderr)
+        return 1
+    TARGET.write_bytes(SOURCE.read_bytes())
     got = digest(TARGET)
     if want != got:
         print(f"error: copy mismatch {want} vs {got}", file=sys.stderr)
+        return 1
+    if TARGET.stat().st_size != SOURCE.stat().st_size:
+        print("error: copy size mismatch", file=sys.stderr)
         return 1
     print(f"entry.png -> {TARGET} ({TARGET.stat().st_size} bytes)")
     print(f"sha256: {got}")
